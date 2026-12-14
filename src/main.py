@@ -1,7 +1,7 @@
 import csv
-import sqlite3
 from decimal import Decimal
 from pathlib import Path
+from apuracao_resultado.db_config import init_database
 
 # Relative path: src/main.py
 arquivo_csv = Path(__file__).parent.parent / 'data' / 'Extratos_2024_movimentacoes.csv'
@@ -23,57 +23,59 @@ def para_inteiro(texto, casas):
     
     return int(valor)
 
+conn, cur = init_database(database)
+
 nome_cliente = input('Nome do cliente: ').strip()
 if not nome_cliente:
     raise SystemExit('Nome do cliente não pode ficar vazio.')
+linha = cur.execute("SELECT id_cliente, nome_cliente FROM Clientes WHERE nome_cliente = ?",[nome_cliente]).fetchone()
+if linha:
+    id_cliente, nome_cliente = linha
+    print(f'Cliente encontrado: {nome_cliente} (id {id_cliente})')
+else:
+    cur.execute('INSERT INTO Clientes(nome_cliente) VALUES(?)',[nome_cliente])
+    id_cliente = cur.lastrowid
+    print(f'Cliente cadastrado: {nome_cliente} (id {id_cliente})')
 
-with open(arquivo_csv, 'r') as file:
-    reader = csv.reader(file)
-    
-    next(reader)
+arquivo = input('Arquivo .csv: ').strip()
+if not arquivo:
+    raise SystemExit('Nenhum arquivo encontrado.')
 
-    conn = sqlite3.connect(database)
-    cur = conn.cursor()
+ja_carregado = cur.execute("SELECT arquivo FROM Movimentacoes WHERE id_cliente = ?",[id_cliente]).fetchone()
+if ja_carregado:
+    raise SystemExit('Este arquivo já foi carregado.')
+else: 
+    with open(arquivo_csv, 'r') as file:
+        reader = csv.reader(file)
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS Clientes(
-            id_cliente INTEGER PRIMARY KEY,
-            nome_cliente TEXT NOT NULL UNIQUE COLLATE NOCASE
-        )
-    """)
+        next(reader)
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS Movimentacoes(
-            id_operacao INTEGER PRIMARY KEY,
-            id_cliente INTEGER NOT NULL,
-            banco TEXT NOT NULL,
-            data_operacao TEXT NOT NULL,
-            data_liquidacao TEXT,
-            tipo_lancamento TEXT NOT NULL,
-            tipo_apuracao TEXT,
-            tipo_investimento TEXT,
-            ticker TEXT,
-            historico TEXT,
-            quantidade INTEGER,
-            moeda TEXT NOT NULL,
-            valor_unitario INTEGER,
-            valor_total INTEGER,
-            taxa_operacao INTEGER,
-            arquivo TEXT,
-            pagina INTEGER,
-            FOREIGN KEY(id_cliente) REFERENCES Clientes(id_cliente)
-        )
-    """)
+        for row in reader:
+            row.insert(0,id_cliente)
+            cur.execute("""
+                INSERT INTO Movimentacoes(
+                    id_cliente,
+                    banco,
+                    data_operacao,
+                    data_liquidacao,
+                    tipo_lancamento,
+                    tipo_apuracao,
+                    tipo_investimento,
+                    ticker,
+                    historico,
+                    quantidade,
+                    moeda,
+                    valor_unitario,
+                    valor_total,
+                    taxa_operacao,
+                    arquivo,
+                    pagina
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,row)
 
-    linha = cur.execute("SELECT id_cliente, nome_cliente FROM Clientes WHERE nome_cliente = ?",[nome_cliente]).fetchone()
-
-    if linha:
-        id_cliente, nome_cliente = linha
-        print(f'Cliente encontrado: {nome_cliente} (id {id_cliente})')
-    else:
-        cur.execute('INSERT INTO Clientes(nome_cliente) VALUES(?)',[nome_cliente])
-        id_cliente = cur.lastrowid
-        print(f'Cliente cadastrado: {nome_cliente} (id {id_cliente})')
+        conn.commit()
+        conn.close()
 
 #with open(arquivo_csv, newline="", encoding='utf-8') as f:
 #    leitor = csv.reader(f)
