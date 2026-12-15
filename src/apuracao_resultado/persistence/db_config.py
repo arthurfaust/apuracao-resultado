@@ -28,6 +28,7 @@ def init_database(database) -> tuple:
             historico         TEXT,
             quantidade        TEXT,             -- Verificar tipo
             moeda             TEXT    NOT NULL,
+            ptax_operacao     TEXT,
             valor_unitario    TEXT,             -- Verificar tipo
             valor_total       TEXT    NOT NULL, -- Verificar tipo
             taxa_operacao     TEXT,             -- Verificar tipo
@@ -71,13 +72,37 @@ def init_database(database) -> tuple:
                     FROM Cotacoes c
                     WHERE c.moeda = NEW.moeda AND c.data_cotacao = NEW.data_operacao
                 )
-                WHEN LOWER(NEW.tipo_lancamento) IN ('venda', 'juro','juros acumulados','taxa','liquidação antecipada','transferência saída') THEN(
+                ELSE(
                     SELECT c.ptax_venda_e4
                     FROM Cotacoes c
                     WHERE c.moeda = NEW.moeda AND c.data_cotacao = NEW.data_liquidacao
                 )
             END
-            WHERE id_operacao = NEW.ID_operacao
+            WHERE id_operacao = NEW.ID_operacao;
+        END;
+    """)
+
+    cur.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_atualiza_ptax
+        AFTER UPDATE ON Cotacoes
+        FOR EACH ROW
+        BEGIN
+            UPDATE Movimentacoes
+            SET ptax_operacao = CASE
+                WHEN LOWER(tipo_lancamento) = 'compra' THEN(
+                    SELECT c.ptax_compra_e4
+                    FROM Cotacoes c
+                    WHERE c.moeda = Movimentacoes.moeda AND c.data_cotacao = Movimentacoes.data_operacao
+                )
+                ELSE(
+                    SELECT c.ptax_venda_e4
+                    FROM Cotacoes c
+                    WHERE c.moeda = Movimentacoes.moeda AND c.data_cotacao = Movimentacoes.data_liquidacao
+                )
+            END
+            WHERE moeda IN (OLD.moeda, NEW.moeda) 
+            AND (data_operacao IN(OLD.data_cotacao, NEW.data_cotacao) OR data_liquidacao IN(OLD.data_cotacao, NEW.data_cotacao))
+            AND LOWER(tipo_lancamento) IN ('compra', 'venda', 'juro', 'juros acumulados','taxa', 'liquidação antecipada', 'transferência saída');
         END;
     """)
 
