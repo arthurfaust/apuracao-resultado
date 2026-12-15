@@ -1,11 +1,8 @@
 import csv
 from decimal import Decimal
 from pathlib import Path
-from apuracao_resultado.db_config import init_database
-
-# Relative path: src/main.py
-arquivo_csv = Path(__file__).parent.parent / 'data' / 'Extratos_2024_movimentacoes.csv'
-database = Path(__file__).parent.parent / 'data' / 'dados.db'
+from apuracao_resultado.persistence.db_config import init_database
+from apuracao_resultado.persistence.repository import gravar_csv
 
 def texto_ou_none(texto):
     texto = texto.strip()
@@ -23,14 +20,20 @@ def para_inteiro(texto, casas):
     
     return int(valor)
 
+# Relative path: src/main.py
+arquivo_csv = Path(__file__).parent.parent / 'data' / 'Extratos_2024_movimentacoes.csv'
+database = Path(__file__).parent.parent / 'data' / 'dados.db'
+
 conn, cur = init_database(database)
 
 nome_cliente = input('Nome do cliente: ').strip()
 if not nome_cliente:
     raise SystemExit('Nome do cliente não pode ficar vazio.')
-linha = cur.execute("SELECT id_cliente, nome_cliente FROM Clientes WHERE nome_cliente = ?",[nome_cliente]).fetchone()
-if linha:
-    id_cliente, nome_cliente = linha
+
+cadastro_cliente = cur.execute("SELECT id_cliente, nome_cliente FROM Clientes WHERE nome_cliente = ?",[nome_cliente]).fetchone()
+
+if cadastro_cliente:
+    id_cliente, nome_cliente = cadastro_cliente
     print(f'Cliente encontrado: {nome_cliente} (id {id_cliente})')
 else:
     cur.execute('INSERT INTO Clientes(nome_cliente) VALUES(?)',[nome_cliente])
@@ -42,82 +45,7 @@ if not arquivo:
     raise SystemExit('Nenhum arquivo encontrado.')
 
 ja_carregado = cur.execute("SELECT arquivo FROM Movimentacoes WHERE id_cliente = ?",[id_cliente]).fetchone()
-if ja_carregado:
+if ja_carregado == arquivo:
     raise SystemExit('Este arquivo já foi carregado.')
-else: 
-    with open(arquivo_csv, 'r') as file:
-        reader = csv.reader(file)
 
-        next(reader)
-
-        for row in reader:
-            row.insert(0,id_cliente)
-            cur.execute("""
-                INSERT INTO Movimentacoes(
-                    id_cliente,
-                    banco,
-                    data_operacao,
-                    data_liquidacao,
-                    tipo_lancamento,
-                    tipo_apuracao,
-                    tipo_investimento,
-                    ticker,
-                    historico,
-                    quantidade,
-                    moeda,
-                    valor_unitario,
-                    valor_total,
-                    taxa_operacao,
-                    arquivo,
-                    pagina
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,row)
-
-        conn.commit()
-        conn.close()
-
-#with open(arquivo_csv, newline="", encoding='utf-8') as f:
-#    leitor = csv.reader(f)
-#    cabecalho = next(leitor)
-#    
-#    conn = sqlite3.connect(database)
-#    cur = conn.cursor()
-#
-#    cur.execute("CREATE TABLE IF NOT EXISTS Clientes(id_cliente INTEGER PRIMARY KEY, nome_cliente TEXT)")
-#    cur.execute("""
-#        CREATE TABLE IF NOT EXISTS Movimentacoes(id_movimentacao INTEGER PRIMARY KEY, 
-#        id_cliente INTEGER, 
-#        FOREIGN KEY(id_cliente) REFERENCES Clientes(id_cliente)),
-#        banco TEXT,
-#        data_operacao DATE
-#        data_liquidacao DATE, 
-#        valor_movimentacao REAL, 
-#        tipo_lanc ENUM,
-#        tipo_apuracao ENUM(),
-#        tipo_investimento ENUM(),
-#        ticker TEXT,
-#        historico TEXT,
-#        quantidade DECIMAL,
-#        moeda TEXT,
-#        valor_unitario,
-#        valor_total,
-#        taxa_operacao,
-#        arquivo,
-#        pagina
-#    """)
-#
-#    id_ultima_mov = cur.execute("SELECT MAX(id_movimentacao) FROM Movimentacoes WHERE id_cliente = ?",[id_cliente])
-#    print(id_ultima_mov)
-#
-#    cur.executemany("""
-#        INSERT INTO Movimentacoes VALUES
-#        ()
-#    """)
-#    #cur.execute("UPDATE Clientes SET nome_cliente = ? WHERE id_cliente = ?",[nome_cliente, 1])
-#    
-#    print(cur.execute("SELECT * FROM Clientes").fetchall())
-#
-#    conn.commit()
-#    conn.close()
-#
+gravar_csv(arquivo_csv, id_cliente, conn, cur)
