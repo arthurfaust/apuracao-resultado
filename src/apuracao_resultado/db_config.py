@@ -33,4 +33,12 @@ def init_database(database) -> tuple:
             FOREIGN KEY(id_cliente) REFERENCES Clientes(id_cliente)
         )
     """)
+
+    cur.execute("""
+        CREATE VIEW IF NOT EXISTS v_movimentacoes AS
+        SELECT * FROM Movimentacoes 
+        JOIN Clientes ON Movimentacoes.id_cliente = Clientes.id_cliente
+    """)
+
+    conn.commit()
     return conn, cur
