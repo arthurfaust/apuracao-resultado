@@ -4,11 +4,14 @@ def init_database(database) -> tuple:
     conn = sqlite3.connect(database)
     cur = conn.cursor()
 
+    # ------------------------------------------------------
+    # Tabelas
+    # ------------------------------------------------------
     cur.execute("""
         CREATE TABLE IF NOT EXISTS Clientes(
             id_cliente   INTEGER PRIMARY KEY,
             nome_cliente TEXT NOT NULL UNIQUE COLLATE NOCASE
-        )
+        );
     """)
     
     cur.execute("""
@@ -31,13 +34,51 @@ def init_database(database) -> tuple:
             arquivo           TEXT    NOT NULL,
             pagina            INTEGER NOT NULL,
             FOREIGN KEY(id_cliente) REFERENCES Clientes(id_cliente)
-        )
+        );
     """)
 
     cur.execute("""
+        CREATE TABLE IF NOT EXISTS Cotacoes(
+            id_cotacao  INTEGER PRIMARY KEY,
+            data_cotacao   TEXT NOT NULL,
+            moeda          TEXT NOT NULL,
+            ptax_compra_e4 TEXT NOT NULL, -- Verificar tipo
+            ptax_venda_e4  TEXT NOT NULL  -- Verificar tipo
+        );
+    """)
+
+    # -----------------------------------------------------------------
+    # Views
+    # -----------------------------------------------------------------
+    cur.execute("""
         CREATE VIEW IF NOT EXISTS v_movimentacoes AS
         SELECT * FROM Movimentacoes 
-        JOIN Clientes ON Movimentacoes.id_cliente = Clientes.id_cliente
+        JOIN Clientes ON Movimentacoes.id_cliente = Clientes.id_cliente;
+    """)
+
+    # -----------------------------------------------------
+    # Triggers
+    # -----------------------------------------------------
+    cur.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_inserir_ptax
+        AFTER INSERT ON Movimentacoes
+        FOR EACH ROW
+        BEGIN
+            UPDATE Movimentacoes
+            SET ptax_operacao = CASE
+                WHEN LOWER(NEW.tipo_lancamento) = 'compra' THEN(
+                    SELECT c.ptax_compra_e4
+                    FROM Cotacoes c
+                    WHERE c.moeda = NEW.moeda AND c.data_cotacao = NEW.data_operacao
+                )
+                WHEN LOWER(NEW.tipo_lancamento) IN ('venda', 'juro','juros acumulados','taxa','liquidação antecipada','transferência saída') THEN(
+                    SELECT c.ptax_venda_e4
+                    FROM Cotacoes c
+                    WHERE c.moeda = NEW.moeda AND c.data_cotacao = NEW.data_liquidacao
+                )
+            END
+            WHERE id_operacao = NEW.ID_operacao
+        END;
     """)
 
     conn.commit()
