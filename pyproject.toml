@@ -7,10 +7,13 @@ authors = [
     { name = "arthurfaust", email = "arthur.f.locatelli@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "requests>=2.34.2",
+]
 
 [project.scripts]
-apuracao-resultado = "apuracao_resultado:main"
+apuracao-resultado = "apuracao_resultado.main:main"
+cotacoes = "apuracao_resultado.cotacao.obter_cotacao:main"
 
 [build-system]
 requires = ["uv_build>=0.12.17,<0.13.0"]
