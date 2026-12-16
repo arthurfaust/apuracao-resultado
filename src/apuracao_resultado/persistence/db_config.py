@@ -82,8 +82,32 @@ def init_database(database) -> tuple:
         END;
     """)
 
+    cur.execute("""                                                                   
+        CREATE TRIGGER IF NOT EXISTS trg_atualizar_ptax1                                
+        AFTER INSERT ON Cotacoes                                                 
+        FOR EACH ROW                                                                  
+        BEGIN                                                                         
+            UPDATE Movimentacoes                                                      
+            SET ptax_operacao = CASE                                                  
+                WHEN LOWER(Movimentacoes.tipo_lancamento) = 'compra' THEN(                      
+                    SELECT c.ptax_compra_e4                                           
+                    FROM Cotacoes c                                                   
+                    WHERE c.moeda = Movimentacoes.moeda AND c.data_cotacao = Movimentacoes.data_operacao  
+                )                                                                     
+                ELSE(                                                                 
+                    SELECT c.ptax_venda_e4                                            
+                    FROM Cotacoes c                                                   
+                    WHERE c.moeda = Movimentacoes.moeda AND c.data_cotacao = Movimentacoes.data_liquidacao
+                )                                                                     
+            END                                                                       
+            WHERE moeda = NEW.moeda
+            AND (data_operacao = NEW.data_cotacao OR data_liquidacao = NEW.data_cotacao)
+            AND LOWER(tipo_lancamento) IN ('compra','venda','juro','juros acumulados','taxa','liquidação antecipada','transferência saída');                                  
+        END;                                                                          
+    """)                                                                              
+
     cur.execute("""
-        CREATE TRIGGER IF NOT EXISTS trg_atualiza_ptax
+        CREATE TRIGGER IF NOT EXISTS trg_atualizar_ptax2
         AFTER UPDATE ON Cotacoes
         FOR EACH ROW
         BEGIN
@@ -102,7 +126,7 @@ def init_database(database) -> tuple:
             END
             WHERE moeda IN (OLD.moeda, NEW.moeda) 
             AND (data_operacao IN(OLD.data_cotacao, NEW.data_cotacao) OR data_liquidacao IN(OLD.data_cotacao, NEW.data_cotacao))
-            AND LOWER(tipo_lancamento) IN ('compra', 'venda', 'juro', 'juros acumulados','taxa', 'liquidação antecipada', 'transferência saída');
+            AND LOWER(tipo_lancamento) IN ('compra','venda','juro','juros acumulados','taxa','liquidação antecipada','transferência saída');
         END;
     """)
 
