@@ -2,13 +2,13 @@ import csv
 from decimal import Decimal
 from pathlib import Path
 from apuracao_resultado.persistence.db_config import init_database
-from apuracao_resultado.persistence.repository import gravar_csv
+from apuracao_resultado.persistence.repository import gravar_movimentacoes
 
 def texto_ou_none(texto):
     texto = texto.strip()
     return texto if texto else None
 
-def para_inteiro(texto, casas):
+def para_inteiro(texto, casas) -> int:
     """'-2018.75' com 2 casas -> -201875 (exato, sem ponto flutuante)"""
     texto = texto.strip()
     if not texto:
@@ -50,7 +50,7 @@ def main() -> None:
     if ja_carregado == arquivo:
         raise SystemExit('Este arquivo já foi carregado.')
 
-    gravar_csv(arquivo_csv, id_cliente, conn, cur)
+    gravar_movimentacoes(arquivo_csv, id_cliente, conn, cur)
 
 if __name__ == "__main__":
     main()

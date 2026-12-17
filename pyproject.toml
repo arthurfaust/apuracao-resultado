@@ -13,7 +13,7 @@ dependencies = [
 
 [project.scripts]
 apuracao-resultado = "apuracao_resultado.main:main"
-cotacoes = "apuracao_resultado.cotacao.obter_cotacao:main"
+cotacoes = "apuracao_resultado.cotacao.main:main"
 
 [build-system]
 requires = ["uv_build>=0.12.17,<0.13.0"]

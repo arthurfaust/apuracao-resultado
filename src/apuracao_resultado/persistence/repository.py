@@ -1,7 +1,17 @@
 import csv
 import sqlite3
+from ..cotacao.modelos import Cotacao
 
-def gravar_csv(arquivo_csv, id_cliente, connection, cursor):
+def gravar_cotacoes(cotacoes: list[Cotacao], connection: sqlite3.Connection, cursor = sqlite3.Cursor):
+    for cotacao in cotacoes:
+        cursor.execute("""
+            INSERT INTO Cotacoes(data_cotacao, moeda, ptax_compra_e4, ptax_venda_e4)
+            VALUES(?, ?, ?, ?)""",[str(cotacao.data),'USD', str(cotacao.compra), str(cotacao.venda)])
+
+    connection.commit()
+    connection.close()
+
+def gravar_movimentacoes(arquivo_csv, id_cliente, connection: sqlite3.Connection, cursor: sqlite3.Cursor):
     with open(arquivo_csv, 'r') as file:
         reader = csv.reader(file)
         cabecalho = next(reader)
@@ -33,4 +43,12 @@ def gravar_csv(arquivo_csv, id_cliente, connection, cursor):
             
         connection.commit()
         connection.close()
-   
+
+def calcular_campos_auxiliares(connection: sqlite3.Connection, cursor: sqlite3.Cursor):
+    # Lógica para cálculo de cada campo
+    
+
+
+    cursor.execute("""
+        
+    """)

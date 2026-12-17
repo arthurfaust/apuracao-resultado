@@ -1,6 +1,7 @@
 import json
 import logging
 import requests
+import sqlite3
 from datetime import date
 from .modelos import Cotacao
 
@@ -17,14 +18,12 @@ class ClienteBCB:
             +f"?@dataInicial='{data_inicial}'&@dataFinalCotacao='{data_final}'&$format=json"
         )
 
-        response = requests.get(url, timeout=30)
-        response.raise_for_status()
-        dados = response.json()
-        print(json.dumps(dados, indent=2, ensure_ascii=False))
+        dados = self._buscar(url)
+        #print(dados)
+        #print(json.dumps(dados, indent=2, ensure_ascii=False))
 
-        # forma curta -> cotacoes = [Cotacao.da_api(item) for item in dados['value']]
         cotacoes = []
-        for item in dados['value']:
+        for item in dados:
             cotacao = Cotacao.da_api(item)
             cotacoes.append(cotacao)
 
